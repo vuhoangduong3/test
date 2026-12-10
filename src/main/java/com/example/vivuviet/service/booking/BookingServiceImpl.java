@@ -300,6 +300,9 @@ public class BookingServiceImpl implements BookingService {
 
         long confirmedToday = todayBookings.stream().filter(b -> b.getStatus() == BookingStatus.CONFIRMED).count();
         long cancelledToday = todayBookings.stream().filter(b -> b.getStatus() == BookingStatus.CANCELLED).count();
+        long confirmedTicketsToday = todayAllTickets.stream()
+                .filter(t -> t.getStatus() == TicketStatus.CONFIRMED)
+                .count();
         long quotedRevenueToday = todayAllTickets.stream()
                 .filter(t -> t.getStatus() == TicketStatus.CONFIRMED)
                 .mapToLong(Ticket::getFareAmount)
@@ -323,7 +326,7 @@ public class BookingServiceImpl implements BookingService {
                         .totalBookingsToday(todayBookings.size())
                         .confirmedBookingsToday(confirmedToday)
                         .cancelledBookingsToday(cancelledToday)
-                        .totalTicketsToday(todayAllTickets.size())
+                        .totalTicketsToday(confirmedTicketsToday)
                         .quotedRevenueToday(quotedRevenueToday)
                         .collectedRevenueToday(collectedRevenueToday)
                         .build())
