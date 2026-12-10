@@ -39,3 +39,6 @@ build/
 /.maven-home/
 /.env.*
 !/.env.example
+
+### Local planning notes ###
+/docs/COMMIT_PLAN.md
