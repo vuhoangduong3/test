@@ -78,7 +78,7 @@
 ### 3.4. Vận hành của Tài xế (`locdz`)
 1. **Nhận / Từ chối:** Chỉ khi `trip.status == SCHEDULED` và `assignment_status == ASSIGNED`; từ chối bắt buộc có `reason`.
 2. **Chuẩn bị:** Chỉ khi `trip.status == SCHEDULED`, chuyển tuần tự `ACCEPTED → PREPARING → ARRIVED`.
-3. **Tiến độ chuyến:** `SCHEDULED → IN_PROGRESS` (ghi `actual_departure_at`) → `COMPLETED` (ghi `actual_arrival_at >= actual_departure_at`; `actualAt <= now + 1 phút`). Lưu ý: khi `trip.status == COMPLETED`, DTO vẫn trả `assignmentStatus = "COMPLETED"` cho FE tương thích.
+3. **Tiến độ chuyến:** `SCHEDULED → IN_PROGRESS` (yêu cầu đã nhận chuyến và `now >= departureAt - maxEarlyDepartureMinutes`, mặc định `60 phút`, chặn xuất bến sớm bằng `409 Conflict`; tự đóng bán vé `sales_status = CLOSED`, ghi `actual_departure_at`) → `COMPLETED` (ghi `actual_arrival_at >= actual_departure_at`; `actualAt <= now + 1 phút`). Lưu ý: khi `trip.status == COMPLETED`, DTO vẫn trả `assignmentStatus = "COMPLETED"` cho FE tương thích.
 4. **Đón/trả khách:** Chỉ khi `trip.status == IN_PROGRESS` và `ticket.status == CONFIRMED`. Luồng hợp lệ: `WAITING_PICKUP → PICKED_UP | NO_SHOW`; `PICKED_UP → DROPPED_OFF`.
 5. **Thu tiền mặt (`ticket_collections`):** `collectedAmount > 0`; chỉ thu trên vé `CONFIRMED` của chuyến `SCHEDULED / IN_PROGRESS / COMPLETED`. Mỗi vé chỉ ghi **1 biên nhận duy nhất** (gọi lặp cùng số tiền → trả lại kết quả cũ; gọi khác số tiền → `409 Conflict`).
 6. **Hồ sơ tài xế:** Tài xế chỉ được tự sửa `employeeCode`; gửi `licenseNumber / licenseClass / licenseExpiresOn` → `403 Forbidden`.
@@ -93,3 +93,4 @@
 - [ ] Tài xế từ chối (`REJECTED`), Admin phân tài xế mới → DB lưu đủ cả 2 bản ghi lịch sử trong `trip_driver_assignments`.
 - [ ] Tài xế thu tiền mặt vé 180.000đ lần 1 → thành công; gọi lại 180.000đ → idempotent `200`; gọi lại 150.000đ → `409 Conflict`.
 - [ ] Tài xế thử sửa `licenseNumber` qua `PATCH /me/driver-profile` → `403 Forbidden`.
+- [ ] Tài xế bấm xuất bến (`IN_PROGRESS`) cho chuyến còn cách giờ khởi hành hơn `60 phút` → trả `409 Conflict` (chặn xuất bến quá sớm).
