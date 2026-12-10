@@ -28,6 +28,7 @@ public class DashboardOverviewResponse {
     private List<TopDriver> topDrivers;
     private List<TopRoute> topRoutes;
     private List<OpenIncident> openIncidents;
+    private AccountStats accountStats;
 
     @Getter
     @Setter
@@ -140,5 +141,21 @@ public class DashboardOverviewResponse {
         private OffsetDateTime reportedAt;
         private long ageMinutes;
         private IncidentStatus status;
+    }
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AccountStats {
+        private long totalAdmins;
+        private long activeAdmins;
+        private long suspendedAdmins;
+        private long totalDrivers;
+        private long activeDrivers;
+        private long lockedDrivers;
+        private long totalCustomers;
+        private long newCustomersInRange;
     }
 }

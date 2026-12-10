@@ -6,8 +6,11 @@ import com.example.vivuviet.dto.request.trip.CreateTripRequest;
 import com.example.vivuviet.dto.request.trip.UpdateTripRequest;
 import com.example.vivuviet.dto.response.trip.TripDetailResponse;
 import com.example.vivuviet.dto.response.trip.TripFormOptionsResponse;
+import com.example.vivuviet.dto.response.trip.TripIncidentResponse;
 import com.example.vivuviet.dto.response.trip.TripResponse;
 import com.example.vivuviet.dto.response.trip.TripSeatResponse;
+import com.example.vivuviet.entity.trip.TripIncident;
+import com.example.vivuviet.repository.trip.TripIncidentRepository;
 import com.example.vivuviet.entity.auth.UserAccount;
 import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
@@ -67,6 +70,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +101,7 @@ public class TripServiceImpl implements TripService {
     private final BookingRepository bookingRepository;
     private final TicketRepository ticketRepository;
     private final TicketCollectionRepository ticketCollectionRepository;
+    private final TripIncidentRepository tripIncidentRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -128,6 +133,11 @@ public class TripServiceImpl implements TripService {
                                 TicketRepository.TripTicketStatusCountProjection::getStatus,
                                 p -> (int) p.getTicketCount())));
 
+        Map<UUID, TripIncidentResponse> latestIncidentByTrip = new HashMap<>();
+        for (TripIncident inc : tripIncidentRepository.findAllByTripIdsWithUsers(tripIds)) {
+            latestIncidentByTrip.putIfAbsent(inc.getTrip().getId(), CompanyIncidentServiceImpl.toIncidentResponse(inc));
+        }
+
         return trips.stream()
                 .filter(t -> {
                     if (assignmentStatus == null || assignmentStatus.isBlank()) return true;
@@ -139,6 +149,7 @@ public class TripServiceImpl implements TripService {
                     TripVehicleAssignment va = vehicleByTrip.get(t.getId());
                     TripDriverAssignment da = driverByTrip.get(t.getId());
                     dto.setAssignment(toAssignmentSummary(t, va, da));
+                    dto.setActiveIncident(latestIncidentByTrip.get(t.getId()));
                     int total = seatCountByTrip.getOrDefault(t.getId(), 0);
                     Map<TicketStatus, Integer> byStatus = ticketCounts.getOrDefault(t.getId(), Map.of());
                     TripResponse.SeatSummary summary = buildSeatSummary(
@@ -267,9 +278,14 @@ public class TripServiceImpl implements TripService {
                         .build())
                 .toList();
 
+        List<TripIncidentResponse> incidents = tripIncidentRepository.findAllByTripIdsWithUsers(List.of(tripId)).stream()
+                .map(CompanyIncidentServiceImpl::toIncidentResponse)
+                .toList();
+
         TripResponse tripDto = toBaseTripResponse(trip);
         tripDto.setAssignment(assignment);
         tripDto.setSeatSummary(seatSummary);
+        tripDto.setActiveIncident(incidents.isEmpty() ? null : incidents.get(0));
         tripDto.setTotalSeats(seatSummary.getTotalSeats());
         tripDto.setAvailableSeats(seatSummary.getAvailableSeats());
 
@@ -286,6 +302,7 @@ public class TripServiceImpl implements TripService {
                 .ticketCount(tickets.size())
                 .activeTicketCount(confirmed + held)
                 .passengers(passengers)
+                .incidents(incidents)
                 .history(history)
                 .historyComplete(!history.isEmpty())
                 .actions(TripDetailResponse.Actions.builder()

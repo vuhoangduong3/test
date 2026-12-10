@@ -49,6 +49,7 @@ public class TripResponse {
     // Embedded summaries (eliminates N+1 HTTP calls on admin & public screens)
     private AssignmentSummary assignment;
     private SeatSummary seatSummary;
+    private TripIncidentResponse activeIncident;
     private Integer totalSeats;
     private Integer availableSeats;
     private List<TripSeatResponse> seats;

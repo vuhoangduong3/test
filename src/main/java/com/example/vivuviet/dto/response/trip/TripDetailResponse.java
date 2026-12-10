@@ -28,6 +28,7 @@ public class TripDetailResponse {
     private int ticketCount;
     private int activeTicketCount;
     private List<PassengerItem> passengers;
+    private List<TripIncidentResponse> incidents;
     private List<HistoryItem> history;
     private boolean historyComplete;
     private Actions actions;

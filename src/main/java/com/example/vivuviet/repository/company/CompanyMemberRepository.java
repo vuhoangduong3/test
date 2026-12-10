@@ -42,4 +42,45 @@ public interface CompanyMemberRepository extends JpaRepository<CompanyMember, UU
             @Param("companyId") UUID companyId,
             @Param("userId") UUID userId,
             @Param("role") CompanyMemberRoleType role);
+
+    @Query("""
+            select cm from CompanyMemberRole r
+            join r.membership cm
+            join fetch cm.user u
+            join fetch cm.company c
+            where cm.company.id = :companyId
+              and r.id.role = 'COMPANY_ADMIN'
+              and (:status is null or cm.status = :status)
+              and (cast(:pattern as string) is null
+                   or lower(u.fullName) like cast(:pattern as string) escape '!'
+                   or lower(coalesce(u.phone, '')) like cast(:pattern as string) escape '!'
+                   or lower(coalesce(u.email, '')) like cast(:pattern as string) escape '!')
+            order by cm.createdAt desc
+            """)
+    List<CompanyMember> findCompanyAdmins(
+            @Param("companyId") UUID companyId,
+            @Param("status") CompanyMemberStatus status,
+            @Param("pattern") String pattern);
+
+    @Query("""
+            select cm from CompanyMemberRole r
+            join r.membership cm
+            join fetch cm.user u
+            join fetch cm.company c
+            where cm.company.id = :companyId
+              and u.id = :userId
+              and r.id.role = 'COMPANY_ADMIN'
+            """)
+    Optional<CompanyMember> findCompanyAdminByUserId(
+            @Param("companyId") UUID companyId,
+            @Param("userId") UUID userId);
+
+    @Query("""
+            select count(cm) from CompanyMemberRole r
+            join r.membership cm
+            where cm.company.id = :companyId
+              and r.id.role = 'COMPANY_ADMIN'
+              and cm.status = 'ACTIVE'
+            """)
+    long countActiveAdmins(@Param("companyId") UUID companyId);
 }

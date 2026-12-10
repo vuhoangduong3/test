@@ -22,7 +22,10 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(
         name = "trip_incidents",
-        indexes = @Index(name = "ix_trip_incidents_trip_status", columnList = "trip_id, status")
+        indexes = {
+                @Index(name = "ix_trip_incidents_trip_status", columnList = "trip_id, status"),
+                @Index(name = "ix_trip_incidents_assigned_to", columnList = "assigned_to, status")
+        }
 )
 @Getter
 @Setter
@@ -50,6 +53,29 @@ public class TripIncident extends BaseEntity {
 
     @Column(name = "opened_at", nullable = false)
     private OffsetDateTime openedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_to")
+    private UserAccount assignedTo;
+
+    @Column(name = "planned_action", length = 255)
+    private String plannedAction;
+
+    @Column(name = "handling_note", length = 1000)
+    private String handlingNote;
+
+    @Column(name = "started_at")
+    private OffsetDateTime startedAt;
+
+    @Column(name = "actual_action", length = 255)
+    private String actualAction;
+
+    @Column(name = "resolution_note", length = 2000)
+    private String resolutionNote;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "resolved_by")
+    private UserAccount resolvedBy;
 
     @Column(name = "resolved_at")
     private OffsetDateTime resolvedAt;

@@ -1,25 +1,33 @@
 package com.example.vivuviet.service.dashboard;
 
 import com.example.vivuviet.dto.response.dashboard.DashboardOverviewResponse;
+import com.example.vivuviet.entity.booking.Booking;
 import com.example.vivuviet.entity.booking.Ticket;
 import com.example.vivuviet.entity.booking.TicketCollection;
 import com.example.vivuviet.entity.company.BusCompany;
+import com.example.vivuviet.entity.company.CompanyMember;
+import com.example.vivuviet.entity.company.DriverProfile;
 import com.example.vivuviet.entity.route.Route;
 import com.example.vivuviet.entity.trip.Trip;
 import com.example.vivuviet.entity.trip.TripDriverAssignment;
 import com.example.vivuviet.entity.trip.TripIncident;
 import com.example.vivuviet.entity.trip.TripVehicleAssignment;
 import com.example.vivuviet.exception.ApplicationException;
+import com.example.vivuviet.repository.booking.BookingRepository;
 import com.example.vivuviet.repository.booking.TicketCollectionRepository;
 import com.example.vivuviet.repository.booking.TicketRepository;
 import com.example.vivuviet.repository.booking.TripSeatRepository;
 import com.example.vivuviet.repository.company.BusCompanyRepository;
+import com.example.vivuviet.repository.company.CompanyMemberRepository;
+import com.example.vivuviet.repository.company.DriverProfileRepository;
 import com.example.vivuviet.repository.trip.TripDriverAssignmentRepository;
 import com.example.vivuviet.repository.trip.TripIncidentRepository;
 import com.example.vivuviet.repository.trip.TripRepository;
 import com.example.vivuviet.repository.trip.TripVehicleAssignmentRepository;
 import com.example.vivuviet.util.Enums.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +51,9 @@ import java.util.stream.Collectors;
 public class DashboardServiceImpl implements DashboardService {
 
     private final BusCompanyRepository busCompanyRepository;
+    private final CompanyMemberRepository companyMemberRepository;
+    private final DriverProfileRepository driverProfileRepository;
+    private final BookingRepository bookingRepository;
     private final TripRepository tripRepository;
     private final TicketRepository ticketRepository;
     private final TicketCollectionRepository ticketCollectionRepository;
@@ -271,6 +282,39 @@ public class DashboardServiceImpl implements DashboardService {
                     .build();
         }).toList();
 
+        // 7. Account statistics (Sprint 3.1)
+        List<CompanyMember> admins = companyMemberRepository.findCompanyAdmins(companyId, null, null);
+        long activeAdmins = admins.stream().filter(m -> m.getStatus() == CompanyMemberStatus.ACTIVE).count();
+        long suspendedAdmins = admins.stream().filter(m -> m.getStatus() == CompanyMemberStatus.SUSPENDED).count();
+
+        List<DriverProfile> drivers = driverProfileRepository.searchByCompany(companyId, null, null, Pageable.unpaged()).getContent();
+        long activeDrivers = drivers.stream().filter(d -> d.getStatus() == DriverProfileStatus.ACTIVE).count();
+        long lockedDrivers = drivers.stream().filter(d -> d.getStatus() != DriverProfileStatus.ACTIVE).count();
+
+        Specification<Booking> companyBookingsSpec = (root, query, cb) ->
+                cb.equal(root.get("trip").get("route").get("company").get("id"), companyId);
+        List<Booking> allCompanyBookings = bookingRepository.findAll(companyBookingsSpec);
+        Map<UUID, OffsetDateTime> firstBookingByCustomer = new HashMap<>();
+        for (Booking b : allCompanyBookings) {
+            UUID cid = b.getCustomer().getId();
+            OffsetDateTime created = b.getCreatedAt();
+            firstBookingByCustomer.merge(cid, created, (a, bTime) -> a.isBefore(bTime) ? a : bTime);
+        }
+        long newCustomersInRange = firstBookingByCustomer.values().stream()
+                .filter(firstAt -> !firstAt.isBefore(fromAt) && firstAt.isBefore(toAt))
+                .count();
+
+        DashboardOverviewResponse.AccountStats accountStats = DashboardOverviewResponse.AccountStats.builder()
+                .totalAdmins(admins.size())
+                .activeAdmins(activeAdmins)
+                .suspendedAdmins(suspendedAdmins)
+                .totalDrivers(drivers.size())
+                .activeDrivers(activeDrivers)
+                .lockedDrivers(lockedDrivers)
+                .totalCustomers(firstBookingByCustomer.size())
+                .newCustomersInRange(newCustomersInRange)
+                .build();
+
         return DashboardOverviewResponse.builder()
                 .summary(summary)
                 .tripPoints(tripPoints)
@@ -278,6 +322,7 @@ public class DashboardServiceImpl implements DashboardService {
                 .topDrivers(topDrivers)
                 .topRoutes(topRoutes)
                 .openIncidents(openIncidents)
+                .accountStats(accountStats)
                 .build();
     }
 
