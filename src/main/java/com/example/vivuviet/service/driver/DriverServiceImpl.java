@@ -66,7 +66,7 @@ public class DriverServiceImpl implements DriverService {
     private final TripRepository tripRepository;
 
     @Value("${app.trip.max-early-departure-minutes:60}")
-    private long maxEarlyDepartureMinutes = 60;
+    private long maxEarlyDepartureMinutes = 0;
     private final TicketRepository ticketRepository;
     private final TicketCollectionRepository ticketCollectionRepository;
     private final TripIncidentRepository tripIncidentRepository;
